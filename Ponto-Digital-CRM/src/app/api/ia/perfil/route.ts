@@ -11,13 +11,21 @@ export async function POST(req: NextRequest) {
   if (!pedidoDaIA(req.headers.get("x-ponte-ts"), req.headers.get("x-ponte-sig"), corpo)) {
     return NextResponse.json({ error: "assinatura inválida" }, { status: 401 });
   }
-  const { phoneNumberId, b64, mime } = JSON.parse(corpo) as { phoneNumberId: string; b64: string; mime: string };
+  const { phoneNumberId, b64, mime, about } = JSON.parse(corpo) as { phoneNumberId: string; b64?: string; mime?: string; about?: string };
   const orgId = (await loadOrgMap()).byPhone.get(phoneNumberId);
   const creds = orgId ? await waCredentials(orgId) : null;
   const e = env();
   if (!creds || creds.phoneNumberId !== phoneNumberId) return NextResponse.json({ error: "número desconhecido" }, { status: 404 });
   if (!e.META_APP_ID) return NextResponse.json({ error: "META_APP_ID ausente" }, { status: 500 });
   const base = `https://graph.facebook.com/${e.WHATSAPP_GRAPH_VERSION}`;
+  if (about !== undefined) {
+    const p = await fetch(`${base}/${phoneNumberId}/whatsapp_business_profile`, {
+      method: "POST", headers: { Authorization: `Bearer ${creds.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", about: about.slice(0, 139) }),
+    }).then((r) => r.json() as Promise<{ success?: boolean; error?: { message: string } }>);
+    return p.success ? NextResponse.json({ ok: true }) : NextResponse.json({ error: `recado: ${p.error?.message ?? "?"}` }, { status: 502 });
+  }
+  if (!b64 || !mime) return NextResponse.json({ error: "faltou a imagem" }, { status: 400 });
   const bytes = Buffer.from(b64, "base64");
   try {
     const s = await fetch(`${base}/${e.META_APP_ID}/uploads?file_length=${bytes.length}&file_type=${encodeURIComponent(mime)}`, {
