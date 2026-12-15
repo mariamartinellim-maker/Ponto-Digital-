@@ -45,7 +45,7 @@ export function toDbEvent(ev: WaEvent): Record<string, unknown> | null {
 
 type OrgMap = { byPhone: Map<string, string>; byWaba: Map<string, string> };
 
-async function loadOrgMap(): Promise<OrgMap> {
+export async function loadOrgMap(): Promise<OrgMap> {
   const db = supabaseAdmin();
   const [{ data: orgs }, { data: accounts }] = await Promise.all([
     db.from("organizations").select("id,wa_phone_number_id").not("wa_phone_number_id", "is", null),

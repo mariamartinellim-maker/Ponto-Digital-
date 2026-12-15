@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { applyWhatsAppEvents } from "@/lib/data/repo";
 import { getDb } from "@/lib/data/store";
+import { encaminharParaIA } from "@/lib/ia-ponte";
 import { env } from "@/lib/env";
 import { hasSupabaseAdmin } from "@/lib/supabase/admin";
 import { isSupabase } from "@/lib/supabase/server";
@@ -65,6 +66,8 @@ export async function POST(req: NextRequest) {
   if (isSupabase()) {
     try {
       const stats = await ingestSupabase(envelopes);
+      // Mensagens de clientes também vão para a IA de atendimento (não espera a resposta dela).
+      void encaminharParaIA(envelopes).catch(() => {});
       return NextResponse.json({ received: true, ...stats });
     } catch {
       return new NextResponse("Erro ao processar", { status: 500 });
