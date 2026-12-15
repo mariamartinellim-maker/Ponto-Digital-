@@ -11,7 +11,8 @@ export async function POST(req: NextRequest) {
   if (!pedidoDaIA(req.headers.get("x-ponte-ts"), req.headers.get("x-ponte-sig"), corpo)) {
     return NextResponse.json({ error: "assinatura inválida" }, { status: 401 });
   }
-  const { phoneNumberId, b64, mime, about } = JSON.parse(corpo) as { phoneNumberId: string; b64?: string; mime?: string; about?: string };
+  const { phoneNumberId, b64, mime, about: aboutIn, description, websites } = JSON.parse(corpo) as { phoneNumberId: string; b64?: string; mime?: string; about?: string; description?: string; websites?: string[] };
+  const about = aboutIn ?? (description !== undefined || websites ? "" : undefined);
   const orgId = (await loadOrgMap()).byPhone.get(phoneNumberId);
   const creds = orgId ? await waCredentials(orgId) : null;
   const e = env();
@@ -21,7 +22,12 @@ export async function POST(req: NextRequest) {
   if (about !== undefined) {
     const p = await fetch(`${base}/${phoneNumberId}/whatsapp_business_profile`, {
       method: "POST", headers: { Authorization: `Bearer ${creds.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messaging_product: "whatsapp", about: about.slice(0, 139) }),
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        ...(aboutIn !== undefined ? { about: aboutIn.slice(0, 139) } : {}),
+        ...(description !== undefined ? { description: description.slice(0, 512) } : {}),
+        ...(websites ? { websites: websites.slice(0, 2) } : {}),
+      }),
     }).then((r) => r.json() as Promise<{ success?: boolean; error?: { message: string } }>);
     return p.success ? NextResponse.json({ ok: true }) : NextResponse.json({ error: `recado: ${p.error?.message ?? "?"}` }, { status: 502 });
   }
